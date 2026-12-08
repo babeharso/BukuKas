@@ -109,6 +109,7 @@ tfoot td{border-top:2px solid var(--ink);border-bottom:0;font-weight:600;padding
     <tfoot id="tf"></tfoot>
   </table>
   <div class="foot">
+    <button class="btn" id="dl" type="button" style="flex:1 1 100%">Download Excel (.xlsx)</button>
     <span>Ketuk keterangan untuk edit atau hapus.</span>
     <button class="btn ghost" id="copy" type="button">Backup</button>
     <button class="btn ghost" id="rest" type="button">Pulihkan</button>
@@ -233,6 +234,61 @@ $('bkok').onclick=()=>{try{const r=parseCSV($('bk').value);if(!r.length)throw ne
   catch(e){$('bkmsg').textContent=e.message}};
 
 window.onBack=()=>{if(!$('dlg').hidden){$('dlg').hidden=true;return true}if(editId){reset();return true}return false};
+
+/* --- Pembuat file Excel (.xlsx) mini, tanpa library --- */
+const XL=(()=>{
+  const enc=new TextEncoder();
+  const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+  function zip(files){const parts=[],cen=[];let off=0;
+    for(const [name,str] of files){const nb=enc.encode(name),db=enc.encode(str),c=crc(db);
+      const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(8,0,true);
+      h.setUint32(14,c,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+      parts.push(new Uint8Array(h.buffer),nb,db);
+      const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);
+      e.setUint32(16,c,true);e.setUint32(20,db.length,true);e.setUint32(24,db.length,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
+      cen.push(new Uint8Array(e.buffer),nb);off+=30+nb.length+db.length}
+    const cs=cen.reduce((a,b)=>a+b.length,0);const end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+    const all=[...parts,...cen,new Uint8Array(end.buffer)];const out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}return out}
+  const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const col=i=>'ABCDE'[i];
+  const serial=s=>{const [y,m,d]=s.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5)};
+  /* rows: [{tgl,ket,masuk,keluar}] berurutan; awal: saldo sebelum baris pertama */
+  function build(title,rows,awal){
+    const R=[];let r=1;const cell=(c,v,st,f)=>{const ref=col(c)+r;
+      if(v===''||v==null)return st?`<c r="${ref}" s="${st}"/>`:'';
+      if(typeof v==='number')return `<c r="${ref}"${st?` s="${st}"`:''}>${f?`<f>${f}</f>`:''}<v>${v}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${st?` s="${st}"`:''}><is><t xml:space="preserve">${x(v)}</t></is></c>`};
+    const row=cs=>{R.push(`<row r="${r}">${cs.join('')}</row>`);r++};
+    row([cell(0,title,4)]);r++;
+    row(['Tanggal','Keterangan','Masuk','Keluar','Saldo'].map((h,i)=>cell(i,h,1)));
+    const first=r;let s=awal;
+    if(awal){row([cell(1,'Saldo sebelumnya',0),cell(4,awal,2)]);}
+    rows.forEach(o=>{s+=(o.masuk||0)-(o.keluar||0);const prev=r===first?`0`:`E${r-1}`;
+      row([cell(0,serial(o.tgl),3),cell(1,o.ket,0),cell(2,o.masuk||'',2),cell(3,o.keluar||'',2),cell(4,s,2,`${prev}+N(C${r})-N(D${r})`)])});
+    const last=r-1,ti=rows.reduce((a,o)=>a+(o.masuk||0),0),to=rows.reduce((a,o)=>a+(o.keluar||0),0);
+    row([cell(0,'',5),cell(1,'Saldo akhir',5),cell(2,ti,6,`SUM(C${first}:C${last})`),cell(3,to,6,`SUM(D${first}:D${last})`),cell(4,s,6,last>=first?`E${last}`:'0')]);
+    const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="38" customWidth="1"/><col min="3" max="5" width="16" customWidth="1"/></cols><sheetData>${R.join('')}</sheetData></worksheet>`;
+    const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00A862"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAFAF2"/></patternFill></fill></fills><borders count="2"><border/><border><top style="medium"/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf fontId="1" fillId="2" applyFont="1" applyFill="1" numFmtId="0" borderId="0" xfId="0"/><xf numFmtId="164" applyNumberFormat="1" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="165" applyNumberFormat="1" fontId="0" fillId="0" borderId="0" xfId="0"/><xf fontId="2" applyFont="1" numFmtId="0" fillId="0" borderId="0" xfId="0"/><xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" numFmtId="0" xfId="0"/><xf numFmtId="164" fontId="1" fillId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return zip([
+      ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Buku Kas" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+      ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/worksheets/sheet1.xml',sheet],['xl/styles.xml',styles]])}
+  return {build};
+})();
+/* Data yang sedang tampil (ikut filter bulan & cari) + saldo sebelum baris pertama */
+function exportData(){const all=sorted();let s=0;const q=$('q').value.trim().toLowerCase();const rows=[];let awal=null;
+  for(const x of all){const show=(selM==='all'||x.tgl.startsWith(selM))&&(!q||x.ket.toLowerCase().includes(q));
+    if(show){if(awal===null)awal=s;rows.push(x)}s+=(x.masuk||0)-(x.keluar||0)}
+  const label=selM==='all'?'Semua bulan':mname(selM);
+  return {rows,awal:q?0:(awal||0),title:'Buku Kas — '+label+(q?` (cari: ${q})`:''),file:'BukuKas-'+(selM==='all'?'semua':selM)+'.xlsx'}}
+
+$('dl').onclick=()=>{const d=exportData();if(!d.rows.length){$('cmsg').textContent='Tidak ada data untuk di-download.';return}
+  const b=XL.build(d.title,d.rows,d.awal);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+  try{const where=A.saveFile(btoa(s),d.file);$('cmsg').textContent=where?'Tersimpan: '+where:'Gagal menyimpan file.'}catch(e){$('cmsg').textContent='Gagal menyimpan file.'}};
 
 loadAll();render();status();
 }

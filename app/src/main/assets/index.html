@@ -87,6 +87,7 @@ td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .r{text-align:right;font-family:"Space Grotesk",sans-serif;white-space:nowrap}
 .pi{color:var(--g)}.po{color:var(--r)}
 td.k{cursor:pointer}td.k small{display:block;color:var(--mut);font-size:13px}
+tfoot td{border-top:2px solid var(--ink);border-bottom:0;font-weight:600;padding-top:12px}
 .empty{padding:28px 6px;color:var(--mut);text-align:center}
 .foot{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:14px;color:var(--mut);align-items:center}
 .foot .ghost{height:44px}
@@ -105,6 +106,7 @@ td.k{cursor:pointer}td.k small{display:block;color:var(--mut);font-size:13px}
   <table>
     <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead>
     <tbody id="tb"></tbody>
+    <tfoot id="tf"></tfoot>
   </table>
   <div class="foot">
     <span>Ketuk keterangan untuk edit atau hapus.</span>
@@ -161,7 +163,9 @@ function render(){
   $('mIn').textContent=fmt(mi);$('mOut').textContent=fmt(mo);
   $('lblIn').textContent='Masuk '+mname(cm);$('lblOut').textContent='Keluar '+mname(cm);
   const q=$('q').value.trim().toLowerCase();
-  const rows=all.filter(x=>(selM==='all'||x.tgl.startsWith(selM))&&(!q||x.ket.toLowerCase().includes(q))).reverse();
+  const rows=all.filter(x=>(selM==='all'||x.tgl.startsWith(selM))&&(!q||x.ket.toLowerCase().includes(q)));
+  const last=rows[rows.length-1];let ti=0,to=0;for(const x of rows){ti+=x.masuk||0;to+=x.keluar||0}
+  $('tf').innerHTML=rows.length?`<tr><td colspan="2">Saldo akhir</td><td class="r pi">${esc(short(ti))}</td><td class="r po">${esc(short(to))}</td><td class="r">${esc(short(last._s))}</td></tr>`:'';
   $('tb').innerHTML=rows.length?rows.map(x=>`<tr>
     <td class="nw">${esc(dshow(x.tgl))}</td>
     <td class="k" data-id="${esc(x.id)}">${esc(x.ket)}</td>
@@ -193,7 +197,8 @@ $('f').onsubmit=async e=>{e.preventDefault();
   if(!tgl||!ket||!n){$('err').textContent='Isi tanggal, keterangan, dan nominal lebih dari 0.';return}
   const old=items.find(i=>i.id===editId);
   const x={id:editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),tgl,ket,masuk:type==='in'?n:0,keluar:type==='out'?n:0,t:old?.t||Date.now()};
-  reset();await saveItem(x)};
+  reset();await saveItem(x);
+  const row=[...document.querySelectorAll('#tb td.k')].find(td=>td.dataset.id===x.id);if(row)row.scrollIntoView({block:'center',behavior:'smooth'})};
 
 const A=window.Android;
 function status(){$('st').textContent=items.length+' catatan · tersimpan di HP ini'}

@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'id.babeh.bukukas'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'id.babeh.bukukas'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Kunci tetap: update aplikasi bisa dipasang di atas versi lama tanpa kehilangan data.
+        tetap {
+            storeFile file('bukukas.jks')
+            storePassword 'bukukas123'
+            keyAlias 'bukukas'
+            keyPassword 'bukukas123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.tetap
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

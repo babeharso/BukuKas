@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buku Kas Harian</title>
+<style>
+/* VOICE: tenang, praktis, seperti buku kas yang rapi
+   IDEA: buku tabungan bank — kolom tanggal, keterangan, debit, kredit, saldo
+   PICTURE: kartu saldo besar hijau + form input + tabel kas
+   COLOUR/TYPE: putih, tinta #0b0b10, hijau #00a862, merah #d33a2c; Space Grotesk + Inter
+   LAYOUT: satu kolom ramah HP, saldo di atas, form, lalu buku kas */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--mut:light-dark(#5b6168,#9fb3a7);--line:light-dark(#e4e7ea,#1d3328);--mist:light-dark(#eafaf2,#0d2117);--g:#00a862;--r:light-dark(#d33a2c,#ff6b5c);--card:light-dark(#fff,#0b1b13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.nw{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--g);color:#fff;padding:22px 0 26px}
+.hero h1{margin:0;font-size:18px;font-weight:600;opacity:.9}
+.bal{font-size:clamp(34px,9vw,52px);line-height:1.05;font-weight:600;margin:6px 0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sum div{background:rgba(255,255,255,.14);border-radius:12px;padding:10px 12px}
+.sum small{display:block;font-size:13px;opacity:.85}.sum b{font-size:17px;white-space:nowrap}
+#st{font-size:13px;opacity:.85;margin-top:10px}
+</style>
+<header class="hero"><div class="wrap">
+  <h1>Saldo sekarang</h1>
+  <div class="bal num" id="bal">Rp 0</div>
+  <div class="sum">
+    <div><small id="lblIn">Masuk bulan ini</small><b class="num" id="mIn">Rp 0</b></div>
+    <div><small id="lblOut">Keluar bulan ini</small><b class="num" id="mOut">Rp 0</b></div>
+  </div>
+  <div id="st">Memuat data…</div>
+</div></header>
+
+<style>
+.form{background:var(--mist);padding:18px 0}
+.form h2{margin:0 0 12px;font-size:20px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.in{width:100%;height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+.amt{font-family:"Space Grotesk",sans-serif;font-size:20px;text-align:right}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:48px;background:var(--card)}
+.seg button{border:0;background:none;font-weight:600}
+.seg button[aria-pressed=true].i{background:var(--g);color:#fff}
+.seg button[aria-pressed=true].o{background:var(--r);color:#fff}
+.acts{display:flex;gap:10px;margin-top:4px}
+.btn{height:48px;border-radius:10px;border:0;padding:0 18px;font-weight:600;background:var(--ink);color:var(--bg);flex:1}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);flex:none}
+#err{color:var(--r);font-size:14px;min-height:1.2em;margin:6px 0 0}
+</style>
+<section class="form"><div class="wrap">
+  <h2 id="ft">Catat transaksi</h2>
+  <form id="f" autocomplete="off">
+    <div class="row">
+      <div><label for="tgl">Tanggal</label><input class="in" type="date" id="tgl" required></div>
+      <div><label>Jenis</label><div class="seg" role="group" aria-label="Jenis transaksi">
+        <button type="button" class="i" id="bIn" aria-pressed="false">Masuk</button>
+        <button type="button" class="o" id="bOut" aria-pressed="true">Keluar</button>
+      </div></div>
+    </div>
+    <div style="margin-bottom:10px"><label for="ket">Keterangan</label><input class="in" id="ket" maxlength="120" placeholder="mis. Beli bensin, Komisi affiliate" required></div>
+    <div><label for="nom">Nominal (Rp)</label><input class="in amt" id="nom" inputmode="numeric" placeholder="0" required></div>
+    <p id="err"></p>
+    <div class="acts"><button class="btn" id="save">Simpan</button><button type="button" class="btn ghost" id="cancel" hidden>Batal</button></div>
+  </form>
+</div></section>
+
+<style>
+.book{padding:20px 0 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+.bar h2{margin:0;font-size:20px;flex:1 1 100%}
+.bar .in{flex:1 1 140px;height:44px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mut);font-weight:500;text-align:left;padding:8px 6px;border-bottom:2px solid var(--ink)}
+td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right;font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+.pi{color:var(--g)}.po{color:var(--r)}
+td.k{cursor:pointer}td.k small{display:block;color:var(--mut);font-size:13px}
+.empty{padding:28px 6px;color:var(--mut);text-align:center}
+.foot{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;font-size:14px;color:var(--mut);align-items:center}
+.foot .ghost{height:44px}
+@media(max-width:600px){
+  .hide{display:none}
+  table{font-size:14px}
+  td,th{padding:9px 3px}
+}
+</style>
+<section class="book"><div class="wrap">
+  <div class="bar">
+    <h2>Buku kas</h2>
+    <select class="in" id="bln" aria-label="Pilih bulan"></select>
+    <input class="in" id="q" type="search" placeholder="Cari keterangan" aria-label="Cari">
+  </div>
+  <table>
+    <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="foot">
+    <span>Ketuk keterangan untuk edit atau hapus.</span>
+    <button class="btn ghost" id="copy" type="button">Backup</button>
+    <button class="btn ghost" id="rest" type="button">Pulihkan</button>
+    <span id="cmsg"></span>
+  </div>
+</div></section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.dlg[hidden]{display:none}
+.dlg>div{background:var(--bg);width:100%;max-width:760px;border-radius:16px 16px 0 0;padding:18px max(4vw,14px) 22px}
+.dlg h2{margin:0 0 6px;font-size:20px}.dlg p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.dlg textarea{width:100%;height:160px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font:14px/1.4 monospace;color:inherit}
+</style>
+<div class="dlg" id="dlg" hidden><div>
+  <h2>Pulihkan dari backup</h2>
+  <p>Tempel isi file backup (CSV) di bawah. Catatan sekarang akan <b>diganti</b> dengan isi backup.</p>
+  <textarea id="bk" aria-label="Isi backup"></textarea>
+  <p id="bkmsg" style="color:var(--r);min-height:1.2em"></p>
+  <div class="acts"><button class="btn" id="bkok" type="button">Pulihkan</button><button class="btn ghost" id="bkno" type="button">Batal</button></div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const short=n=>Math.round(n).toLocaleString('id-ID');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const BL=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const dshow=s=>{const [y,m,d]=s.split('-');return +d+' '+BL[+m-1]};
+const mname=k=>{const [y,m]=k.split('-');return BL[+m-1]+' '+y};
+
+let items=[],type='out',editId=null,col=null,local=false,selM=today().slice(0,7);
+
+function setType(t){type=t;$('bIn').setAttribute('aria-pressed',t==='in');$('bOut').setAttribute('aria-pressed',t==='out')}
+$('bIn').onclick=()=>setType('in');$('bOut').onclick=()=>setType('out');
+$('tgl').value=today();
+$('nom').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'');e.target.value=v?(+v).toLocaleString('id-ID'):''});
+
+function sorted(){return [...items].sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:(a.t||0)-(b.t||0))}
+
+function render(){
+  const all=sorted();let s=0;
+  for(const x of all){s+=(x.masuk||0)-(x.keluar||0);x._s=s}
+  $('bal').textContent=fmt(s);
+  const months=new Set(all.map(x=>x.tgl.slice(0,7)));months.add(today().slice(0,7));months.add(selM);
+  const ms=[...months].sort().reverse();
+  $('bln').innerHTML='<option value="all">Semua bulan</option>'+ms.map(m=>`<option value="${esc(m)}"${m===selM?' selected':''}>${esc(mname(m))}</option>`).join('');
+  const cm=selM==='all'?today().slice(0,7):selM;
+  let mi=0,mo=0;for(const x of all)if(x.tgl.startsWith(cm)){mi+=x.masuk||0;mo+=x.keluar||0}
+  $('mIn').textContent=fmt(mi);$('mOut').textContent=fmt(mo);
+  $('lblIn').textContent='Masuk '+mname(cm);$('lblOut').textContent='Keluar '+mname(cm);
+  const q=$('q').value.trim().toLowerCase();
+  const rows=all.filter(x=>(selM==='all'||x.tgl.startsWith(selM))&&(!q||x.ket.toLowerCase().includes(q))).reverse();
+  $('tb').innerHTML=rows.length?rows.map(x=>`<tr>
+    <td class="nw">${esc(dshow(x.tgl))}</td>
+    <td class="k" data-id="${esc(x.id)}">${esc(x.ket)}</td>
+    <td class="r pi">${x.masuk?esc(short(x.masuk)):''}</td>
+    <td class="r po">${x.keluar?esc(short(x.keluar)):''}</td>
+    <td class="r">${esc(short(x._s))}</td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">${items.length?'Tidak ada transaksi yang cocok.':'Belum ada catatan. Mulai dengan saldo awal sebagai "Masuk".'}</td></tr>`;
+}
+$('bln').onchange=e=>{selM=e.target.value;render()};
+$('q').oninput=render;
+
+$('tb').onclick=e=>{const td=e.target.closest('td.k');if(!td)return;const x=items.find(i=>i.id===td.dataset.id);if(!x)return;
+  editId=x.id;$('tgl').value=x.tgl;$('ket').value=x.ket;setType(x.masuk?'in':'out');
+  $('nom').value=(x.masuk||x.keluar).toLocaleString('id-ID');
+  $('ft').textContent='Edit transaksi';$('save').textContent='Simpan perubahan';
+  $('cancel').hidden=false;$('cancel').textContent='Hapus';$('cancel').dataset.mode='del';
+  addCancel();window.scrollTo({top:$('f').offsetTop-80,behavior:'smooth'})};
+
+function addCancel(){if(!$('batal')){const b=document.createElement('button');b.type='button';b.id='batal';b.className='btn ghost';b.textContent='Batal';b.onclick=reset;$('f').querySelector('.acts').appendChild(b)}}
+function reset(){editId=null;$('f').reset();$('tgl').value=today();setType('out');$('ft').textContent='Catat transaksi';$('save').textContent='Simpan';$('cancel').hidden=true;$('cancel').dataset.mode='';$('batal')?.remove();$('err').textContent=''}
+
+let delArm=0;
+$('cancel').onclick=async()=>{if($('cancel').dataset.mode!=='del')return reset();
+  if(Date.now()-delArm>3000){delArm=Date.now();$('cancel').textContent='Yakin hapus?';return}
+  const id=editId;reset();await removeItem(id)};
+
+$('f').onsubmit=async e=>{e.preventDefault();
+  const n=+$('nom').value.replace(/\D/g,'');const ket=$('ket').value.trim();const tgl=$('tgl').value;
+  if(!tgl||!ket||!n){$('err').textContent='Isi tanggal, keterangan, dan nominal lebih dari 0.';return}
+  const old=items.find(i=>i.id===editId);
+  const x={id:editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),tgl,ket,masuk:type==='in'?n:0,keluar:type==='out'?n:0,t:old?.t||Date.now()};
+  reset();await saveItem(x)};
+
+const A=window.Android;
+function status(){$('st').textContent=items.length+' catatan · tersimpan di HP ini'}
+function persist(){let ok=false;
+  try{ok=A?A.save(JSON.stringify(items)):(localStorage.setItem('kas_items',JSON.stringify(items)),true)}catch(e){}
+  if(ok)status();else $('st').textContent='Gagal menyimpan! Coba lagi.'}
+function loadAll(){try{items=JSON.parse(A?A.load():(localStorage.getItem('kas_items')||'[]'))||[]}catch(e){items=[]}}
+async function saveItem(x){const i=items.findIndex(v=>v.id===x.id);if(i>=0)items[i]=x;else items.push(x);persist();render()}
+async function removeItem(id){items=items.filter(v=>v.id!==id);persist();render()}
+
+function toCSV(){const all=sorted();let s=0;
+  return ['Tanggal,Keterangan,Masuk,Keluar,Saldo',...all.map(x=>{s+=(x.masuk||0)-(x.keluar||0);return [x.tgl,'"'+x.ket.replace(/"/g,'""')+'"',x.masuk||'',x.keluar||'',s].join(',')})].join('\n')}
+function parseCSV(txt){const out=[];const lines=txt.replace(/\r/g,'').split('\n');
+  for(const ln of lines){if(!ln.trim()||/^Tanggal,/i.test(ln))continue;
+    const f=[];let cur='',q=false;
+    for(let i=0;i<ln.length;i++){const c=ln[i];
+      if(q){if(c==='"'&&ln[i+1]==='"'){cur+='"';i++}else if(c==='"')q=false;else cur+=c}
+      else if(c==='"')q=true;else if(c===','){f.push(cur);cur=''}else cur+=c}
+    f.push(cur);
+    if(f.length<4||!/^\d{4}-\d{2}-\d{2}$/.test(f[0].trim()))throw new Error('Baris tidak dikenali: '+ln.slice(0,40));
+    const n=v=>+String(v).replace(/\D/g,'')||0;
+    out.push({id:'t'+Date.now().toString(36)+out.length,tgl:f[0].trim(),ket:f[1],masuk:n(f[2]),keluar:n(f[3]),t:Date.now()+out.length})}
+  return out}
+
+$('copy').onclick=()=>{const csv=toCSV();const name='bukukas-'+today()+'.csv';
+  if(A){A.share(csv,name);$('cmsg').textContent='Simpan ke WhatsApp/Drive/Email sebagai backup.'}
+  else{navigator.clipboard.writeText(csv).then(()=>$('cmsg').textContent='Tersalin.',()=>$('cmsg').textContent='Gagal menyalin.')}};
+$('rest').onclick=()=>{$('bk').value='';$('bkmsg').textContent='';$('dlg').hidden=false};
+$('bkno').onclick=()=>{$('dlg').hidden=true};
+$('bkok').onclick=()=>{try{const r=parseCSV($('bk').value);if(!r.length)throw new Error('Backup kosong.');
+    items=r;persist();render();$('dlg').hidden=true;$('cmsg').textContent=r.length+' catatan dipulihkan.'}
+  catch(e){$('bkmsg').textContent=e.message}};
+
+window.onBack=()=>{if(!$('dlg').hidden){$('dlg').hidden=true;return true}if(editId){reset();return true}return false};
+
+loadAll();render();status();
+}
+</script>
+</body>
+</html>
